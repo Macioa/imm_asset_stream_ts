@@ -49,6 +49,7 @@ const createAssetStream = ({ requestGrant, maxActive = 10, edge, store = memoryS
         maxActive: checkCap(maxActive),
         count: 0,
         pending: false,
+        emptied: Promise.resolve(),
     }, listeners = new Set(), nextNumber = () => (state.count += 1), get = (id) => state.entries.get(id), change = (id, fields) => void (state.entries = patch(state.entries, id, fields)), emit = (event) => {
         state.entries = transition(state.entries, event);
         state.view = reduceView(state.view, event);
@@ -138,7 +139,7 @@ const createAssetStream = ({ requestGrant, maxActive = 10, edge, store = memoryS
     }, 
     /** A copy from an earlier visit is used without asking the server */
     lookUp = async (id, order) => {
-        const blob = await store.get(id).catch(() => undefined), { order: current, status, result } = get(id) ?? {};
+        const blob = await state.emptied.then(() => store.get(id)).catch(() => undefined), { order: current, status, result } = get(id) ?? {};
         if (current !== order || status !== "queued")
             return;
         change(id, { ready: true });
@@ -198,7 +199,7 @@ const createAssetStream = ({ requestGrant, maxActive = 10, edge, store = memoryS
         abortController?.abort();
         result.reject(assetError("cancelled"));
         schedule();
-    }, clear = async () => {
+    }, clear = () => {
         const stopped = [...state.entries.values()];
         emit({ type: "cleared" });
         stopped.forEach(({ abortController, result }) => {
@@ -206,8 +207,10 @@ const createAssetStream = ({ requestGrant, maxActive = 10, edge, store = memoryS
             result?.reject(assetError("cancelled"));
         });
         // A file still being saved would otherwise appear after the store was emptied
-        await Promise.all(stopped.map(({ saved }) => saved));
-        await store.clear();
+        state.emptied = Promise.all(stopped.map(({ saved }) => saved)).then(() => store.clear());
+        // Its caller gets the error. Later requests then download again instead of reading old files
+        state.emptied.catch(() => undefined);
+        return state.emptied;
     };
     return {
         request,

@@ -40,6 +40,8 @@ type State = {
   count: number;
   /** True while a scheduling pass is waiting to happen */
   pending: boolean;
+  /** Settles when the last clear has emptied the store. Until then its files must not be read */
+  emptied: Promise<void>;
 };
 
 const deferred = <T>(): Deferred<T> => {
@@ -87,6 +89,7 @@ const createAssetStream = ({
       maxActive: checkCap(maxActive),
       count: 0,
       pending: false,
+      emptied: Promise.resolve(),
     },
     listeners = new Set<Listener>(),
     nextNumber = () => (state.count += 1),
@@ -200,7 +203,7 @@ const createAssetStream = ({
     },
     /** A copy from an earlier visit is used without asking the server */
     lookUp = async (id: string, order: number) => {
-      const blob = await store.get(id).catch(() => undefined),
+      const blob = await state.emptied.then(() => store.get(id)).catch(() => undefined),
         { order: current, status, result } = get(id) ?? {};
       if (current !== order || status !== "queued") return;
       change(id, { ready: true });
@@ -272,7 +275,7 @@ const createAssetStream = ({
       result.reject(assetError("cancelled"));
       schedule();
     },
-    clear = async () => {
+    clear = () => {
       const stopped = [...state.entries.values()];
       emit({ type: "cleared" });
       stopped.forEach(({ abortController, result }) => {
@@ -280,8 +283,10 @@ const createAssetStream = ({
         result?.reject(assetError("cancelled"));
       });
       // A file still being saved would otherwise appear after the store was emptied
-      await Promise.all(stopped.map(({ saved }) => saved));
-      await store.clear();
+      state.emptied = Promise.all(stopped.map(({ saved }) => saved)).then(() => store.clear());
+      // Its caller gets the error. Later requests then download again instead of reading old files
+      state.emptied.catch(() => undefined);
+      return state.emptied;
     };
 
   return {

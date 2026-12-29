@@ -260,6 +260,16 @@ describe("state and events", () => {
     expect(await store.get("c")).toBeUndefined();
   });
 
+  it("a request right after clear downloads again instead of reading the old copy", async () => {
+    const { server, assets } = await setup();
+    server.put("a");
+    await assets.request("a");
+    const cleared = assets.clear();
+    await assets.request("a");
+    await cleared;
+    expect(server.calls.filter(({ kind }) => kind === "stream")).toHaveLength(2);
+  });
+
   it("can cancel from inside an event handler", async () => {
     const { server, assets } = await setup();
     server.put("a");
