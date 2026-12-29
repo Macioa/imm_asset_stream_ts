@@ -27,7 +27,7 @@
     "test": "vitest run --project unit",
     "test:browser": "vitest run --project browser",
     "test:together": "vitest run --project together",
-    "prepare": "npm run build"
+    "prepublishOnly": "npm run build"
   },
   "devDependencies": {
     "@reduxjs/toolkit": "^2.17.0",
