@@ -144,6 +144,15 @@ describe("grants and the edge", () => {
     expect(await store.get("a")).toBeUndefined();
   });
 
+  it("completes a relative address with the address of the API", async () => {
+    const answer = { revision: "1", etag: "1", token: "t", size: 1, via: "server", url: "/stream" };
+    const send = async () =>
+      Object.defineProperty(Response.json(answer), "url", { value: "https://api.test/grants" });
+    const requestGrant = httpGrant({ url: "https://api.test/grants", fetch: send });
+    const { url } = await requestGrant({ assetId: "a", signal: new AbortController().signal });
+    expect(url).toBe("https://api.test/stream");
+  });
+
   it("refuses a grant with missing fields", async () => {
     const send = async () => Response.json({ asset_id: "a", url: "http://x" });
     const assets = createAssetStream({ requestGrant: httpGrant({ url: "http://x", fetch: send }) });

@@ -36,7 +36,11 @@ const isGrant = ({ revision, etag, url, token, size, via }: Grant) =>
   size >= 0 &&
   VIAS.includes(via);
 
-const readGrant = (body: Record<string, unknown>): Grant => {
+/** A server may give an address of its own, such as /assets/stream, which the page's address can't complete */
+const absolute = (url: unknown, base: string) =>
+  typeof url === "string" && URL.canParse(url, base) ? new URL(url, base).href : url;
+
+const readGrant = (body: Record<string, unknown>, base: string): Grant => {
   const grant = {
     assetId: body.asset_id,
     variant: body.variant,
@@ -46,7 +50,7 @@ const readGrant = (body: Record<string, unknown>): Grant => {
     contentType: body.content_type ?? "",
     resumable: body.resumable !== false,
     via: body.via,
-    url: body.url,
+    url: absolute(body.url, base),
     token: body.token,
     expiresAt: body.expires_at,
   } as Grant;
@@ -74,7 +78,7 @@ const httpGrant =
       { ok, status } = response;
 
     if (!ok) throw assetError(CODES[status] ?? "http", { status });
-    return readGrant((await response.json()) as Record<string, unknown>);
+    return readGrant((await response.json()) as Record<string, unknown>, response.url);
   };
 
 export { httpGrant, readGrant };

@@ -26,6 +26,7 @@
     "format:check": "oxfmt --check src test",
     "test": "vitest run --project unit",
     "test:browser": "vitest run --project browser",
+    "test:together": "vitest run --project together",
     "prepare": "npm run build"
   },
   "devDependencies": {

@@ -5,7 +5,13 @@ const browser = {
   enabled: true,
   headless: true,
   screenshotFailures: false,
-  provider: playwright({ launchOptions: { args: ["--ignore-certificate-errors"] } }),
+  // BROWSER_CHANNEL=chrome uses the installed Chrome instead of Playwright's own Chromium
+  provider: playwright({
+    launchOptions: {
+      channel: process.env.BROWSER_CHANNEL,
+      args: ["--ignore-certificate-errors"],
+    },
+  }),
   instances: [{ browser: "chromium" as const }],
 };
 

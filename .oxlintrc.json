@@ -42,5 +42,22 @@
     "immutable/one-const-per-block": "warn",
     "immutable/module-doc": "warn"
   },
-  "jsPlugins": ["./lint/immutable_rules.mjs"]
+  "jsPlugins": [
+    "./lint/immutable_rules.mjs"
+  ],
+  "overrides": [
+    {
+      "files": [
+        "test/**",
+        "*.config.ts",
+        "lint/**"
+      ],
+      "rules": {
+        "immutable/one-const-per-block": "off",
+        "immutable/module-doc": "off",
+        "max-nested-callbacks": "off",
+        "max-depth": "off"
+      }
+    }
+  ]
 }
