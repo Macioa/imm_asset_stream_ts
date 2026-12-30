@@ -3,7 +3,7 @@
 Download private files in the browser: by priority, a few at a time, and resumed where they stopped.
 
 ```bash
-npm install ../imm_asset_stream_ts
+npm install github:Macioa/imm_asset_stream_ts#v1.0.0
 ```
 
 ## Set up
