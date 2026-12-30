@@ -21,6 +21,10 @@ const continues = ({ contentRange, offset, size }: Answer) => {
   return Number(start) === offset && Number(total) === size;
 };
 
+/** The rest was sent, but the browser may not read where it starts: a CORS rule is missing */
+const hidesRange = ({ status, contentRange }: Pick<Answer, "status" | "contentRange">) =>
+  status === 206 && contentRange === null;
+
 /** The address no longer accepts this grant. A new one may still be accepted */
 const isRefusal = (status: number) => status === 401 || status === 403;
 
@@ -45,5 +49,5 @@ const readAnswer = (answer: Answer): Action => {
   }
 };
 
-export { isRefusal, isRetryable, readAnswer };
+export { hidesRange, isRefusal, isRetryable, readAnswer };
 export type { Action };

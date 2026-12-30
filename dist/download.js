@@ -11,7 +11,7 @@
  */
 import { streamRequest, urlRequest } from "./edge.js";
 import { assetError, isAssetError, toAssetError } from "./errors.js";
-import { isRefusal, isRetryable, readAnswer } from "./response.js";
+import { hidesRange, isRefusal, isRetryable, readAnswer } from "./response.js";
 const BUDGET = { signIns: 1, restarts: 2 };
 const READS_BODY = ["append", "from_start"];
 const retryable = ({ code, status }) => code === "network" || (code === "http" && isRetryable(status ?? 0));
@@ -25,6 +25,9 @@ const restart = (job, budget) => {
     job.onRestart();
     return run(job, { ...budget, restarts: budget.restarts - 1 });
 };
+const warnHiddenRange = (assetId, { url }) => console.warn(`imm_asset_stream: "${assetId}" can't resume and starts over, because the browser can't read ` +
+    `Content-Range from ${URL.canParse(url) ? new URL(url).origin : "its server"}. Add ` +
+    `"Content-Range" to ExposeHeaders in its CORS rules.`);
 const signInAgain = (job, budget, status) => {
     if (budget.signIns === 0)
         throw refused(status);
@@ -67,12 +70,14 @@ const accept = async (job, grant, response) => {
     checkSize(job, grant);
 };
 const receive = async (job, grant, response, budget) => {
-    const { status, headers } = response, action = readAnswer({
+    const { status, headers } = response, contentRange = headers.get("content-range"), action = readAnswer({
         status,
-        contentRange: headers.get("content-range"),
+        contentRange,
         offset: job.position().bytesLoaded,
         size: grant.size,
     });
+    if (hidesRange({ status, contentRange }))
+        warnHiddenRange(job.assetId, response);
     if (!READS_BODY.includes(action))
         await discard(response);
     switch (action) {

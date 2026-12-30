@@ -51,4 +51,8 @@ It returns the same fields in camelCase, as the `Grant` type.
 
 The token goes only to your server and the edge, as `Authorization: Bearer`. It is never sent to S3.
 
-Files on another domain need CORS rules there. `imm_asset_stream_ex` lists them for S3 and the edge.
+## Files on another domain
+
+They need CORS rules there. `imm_asset_stream_ex` lists them for S3 and the edge.
+
+The rules must expose `Content-Range`. Without it files still download, but each one that is paused or loses its connection starts over from zero. The console says so when it happens.

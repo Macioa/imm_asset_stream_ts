@@ -9,6 +9,7 @@ A paused download keeps the bytes it has. To continue, the library:
 |---|---|
 | 206 from the right byte | Continues |
 | 206 from another byte, or with another total size | Starts over |
+| 206 whose `Content-Range` the browser can't read | Starts over, and says so in the console. [Fix its CORS rules](grants_and_edge.md#files-on-another-domain) |
 | 200 | The range was ignored. Reads this answer from the start |
 | 409 or 412 | The file changed. Gets the current version from the start |
 | 416 | Done if every byte is there, otherwise starts over |

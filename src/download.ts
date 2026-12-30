@@ -11,7 +11,7 @@
  */
 import { streamRequest, urlRequest } from "./edge.ts";
 import { assetError, isAssetError, toAssetError } from "./errors.ts";
-import { isRefusal, isRetryable, readAnswer } from "./response.ts";
+import { hidesRange, isRefusal, isRetryable, readAnswer } from "./response.ts";
 import type { Action } from "./response.ts";
 import type { AssetError, Chunk, EdgeOptions, Grant, RequestGrant, StreamEntry } from "./types.ts";
 
@@ -56,6 +56,13 @@ const restart = (job: Download, budget: Budget) => {
   job.onRestart();
   return run(job, { ...budget, restarts: budget.restarts - 1 });
 };
+
+const warnHiddenRange = (assetId: string, { url }: Response) =>
+  console.warn(
+    `imm_asset_stream: "${assetId}" can't resume and starts over, because the browser can't read ` +
+      `Content-Range from ${URL.canParse(url) ? new URL(url).origin : "its server"}. Add ` +
+      `"Content-Range" to ExposeHeaders in its CORS rules.`,
+  );
 
 const signInAgain = (job: Download, budget: Budget, status: number) => {
   if (budget.signIns === 0) throw refused(status);
@@ -104,13 +111,15 @@ const accept = async (job: Download, grant: Grant, response: Response) => {
 
 const receive = async (job: Download, grant: Grant, response: Response, budget: Budget) => {
   const { status, headers } = response,
+    contentRange = headers.get("content-range"),
     action = readAnswer({
       status,
-      contentRange: headers.get("content-range"),
+      contentRange,
       offset: job.position().bytesLoaded,
       size: grant.size,
     });
 
+  if (hidesRange({ status, contentRange })) warnHiddenRange(job.assetId, response);
   if (!READS_BODY.includes(action)) await discard(response);
 
   switch (action) {

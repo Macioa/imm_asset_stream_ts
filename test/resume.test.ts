@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { readAnswer } from "../src/response.ts";
 import { retryDelay } from "../src/retry.ts";
 import { blobSha } from "./support/asset_server.ts";
@@ -157,6 +157,39 @@ describe("pause and resume", () => {
     resume();
     expect(await blobSha(await low)).toBe(sha);
     expect(server.of("low", "stream").map(({ range }) => range)).toEqual([undefined, undefined]);
+  });
+
+  it("P12 warns when the browser can't read Content-Range, and still gets the whole file", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    // As a browser hides it when the CORS rules don't expose it
+    const hiding: typeof fetch = async (url, init) => {
+      const response = await fetch(url, init);
+      const { body, status } = response;
+      if (status !== 206) return response;
+      return Object.defineProperty(new Response(body, { status }), "url", { value: response.url });
+    };
+    const { server, sha, low, resume } = await paused({ fetch: hiding });
+    resume();
+    expect(await blobSha(await low)).toBe(sha);
+    expect(server.of("low", "stream").map(({ range }) => range)).toEqual([
+      undefined,
+      "bytes=500-",
+      undefined,
+    ]);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0]?.[0]).toMatch(
+      /"low" can't resume.*Content-Range from http:\/\/[\w.]+:\d+\. Add "Content-Range" to ExposeHeaders/,
+    );
+    warn.mockRestore();
+  });
+
+  it("P13 doesn't warn about an ordinary resume", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { low, resume } = await paused();
+    resume();
+    await low;
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 });
 
