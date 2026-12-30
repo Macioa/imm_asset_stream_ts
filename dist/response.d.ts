@@ -16,7 +16,9 @@ type Answer = {
     size: number;
 };
 type Action = "append" | "from_start" | "restart" | "complete" | "sign_in_again" | "retry" | "fail";
+/** The address no longer accepts this grant. A new one may still be accepted */
+declare const isRefusal: (status: number) => status is 401 | 403;
 declare const isRetryable: (status: number) => boolean;
 declare const readAnswer: (answer: Answer) => Action;
-export { isRetryable, readAnswer };
+export { isRefusal, isRetryable, readAnswer };
 export type { Action };

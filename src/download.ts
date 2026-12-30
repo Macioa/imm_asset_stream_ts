@@ -11,7 +11,8 @@
  */
 import { streamRequest, urlRequest } from "./edge.ts";
 import { assetError, isAssetError, toAssetError } from "./errors.ts";
-import { isRetryable, readAnswer } from "./response.ts";
+import { isRefusal, isRetryable, readAnswer } from "./response.ts";
+import type { Action } from "./response.ts";
 import type { AssetError, Chunk, EdgeOptions, Grant, RequestGrant, StreamEntry } from "./types.ts";
 
 type Position = Pick<StreamEntry, "bytesLoaded" | "revision" | "etag">;
@@ -36,11 +37,13 @@ type Budget = { signIns: number; restarts: number };
 
 const BUDGET: Budget = { signIns: 1, restarts: 2 };
 
+const READS_BODY: Action[] = ["append", "from_start"];
+
 const retryable = ({ code, status }: AssetError) =>
   code === "network" || (code === "http" && isRetryable(status ?? 0));
 
 const refused = (status: number) =>
-  assetError(status === 401 || status === 403 ? "forbidden" : "http", { status });
+  assetError(isRefusal(status) ? "forbidden" : "http", { status });
 
 const isSameFile = ({ revision, etag }: Position, grant: Grant) =>
   grant.resumable && grant.revision === revision && grant.etag === etag;
@@ -108,15 +111,14 @@ const receive = async (job: Download, grant: Grant, response: Response, budget: 
       size: grant.size,
     });
 
-  if (action === "append") return accept(job, grant, response);
-  if (action === "from_start") {
-    job.onRestart();
-    return accept(job, grant, response);
-  }
-
-  await discard(response);
+  if (!READS_BODY.includes(action)) await discard(response);
 
   switch (action) {
+    case "append":
+      return accept(job, grant, response);
+    case "from_start":
+      job.onRestart();
+      return accept(job, grant, response);
     case "complete":
       return job.onAccept(grant);
     case "restart":
@@ -138,7 +140,7 @@ const run = async (job: Download, budget: Budget): Promise<void> => {
   const grant = await getGrant(job),
     { signedUrl, status = 200 } = await askForUrl(job, grant);
 
-  if (status === 401 || status === 403) return signInAgain(job, budget, status);
+  if (isRefusal(status)) return signInAgain(job, budget, status);
   if (status !== 200) throw refused(status);
   if (job.position().bytesLoaded > 0 && !isSameFile(job.position(), grant)) job.onRestart();
   return receive(job, grant, await stream(job, grant, signedUrl), budget);

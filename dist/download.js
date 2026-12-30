@@ -11,10 +11,11 @@
  */
 import { streamRequest, urlRequest } from "./edge.js";
 import { assetError, isAssetError, toAssetError } from "./errors.js";
-import { isRetryable, readAnswer } from "./response.js";
+import { isRefusal, isRetryable, readAnswer } from "./response.js";
 const BUDGET = { signIns: 1, restarts: 2 };
+const READS_BODY = ["append", "from_start"];
 const retryable = ({ code, status }) => code === "network" || (code === "http" && isRetryable(status ?? 0));
-const refused = (status) => assetError(status === 401 || status === 403 ? "forbidden" : "http", { status });
+const refused = (status) => assetError(isRefusal(status) ? "forbidden" : "http", { status });
 const isSameFile = ({ revision, etag }, grant) => grant.resumable && grant.revision === revision && grant.etag === etag;
 /** The body is not needed, so the connection is freed */
 const discard = async ({ body }) => body?.cancel().catch(() => undefined);
@@ -72,14 +73,14 @@ const receive = async (job, grant, response, budget) => {
         offset: job.position().bytesLoaded,
         size: grant.size,
     });
-    if (action === "append")
-        return accept(job, grant, response);
-    if (action === "from_start") {
-        job.onRestart();
-        return accept(job, grant, response);
-    }
-    await discard(response);
+    if (!READS_BODY.includes(action))
+        await discard(response);
     switch (action) {
+        case "append":
+            return accept(job, grant, response);
+        case "from_start":
+            job.onRestart();
+            return accept(job, grant, response);
         case "complete":
             return job.onAccept(grant);
         case "restart":
@@ -96,7 +97,7 @@ const stream = async (job, grant, signedUrl) => {
 };
 const run = async (job, budget) => {
     const grant = await getGrant(job), { signedUrl, status = 200 } = await askForUrl(job, grant);
-    if (status === 401 || status === 403)
+    if (isRefusal(status))
         return signInAgain(job, budget, status);
     if (status !== 200)
         throw refused(status);

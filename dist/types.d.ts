@@ -144,7 +144,6 @@ type AssetView = Readonly<Record<string, AssetViewEntry>>;
 type AssetStore = {
     get: (id: string) => Promise<Blob | undefined>;
     put: (id: string, blob: Blob) => Promise<void>;
-    remove: (id: string) => Promise<void>;
     clear: () => Promise<void>;
 };
 type AssetStreamOptions = {

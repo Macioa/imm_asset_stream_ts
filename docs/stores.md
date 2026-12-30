@@ -17,9 +17,8 @@ Browsers offer Cache Storage only over HTTPS and on localhost.
 const store: AssetStore = {
   get: (id) => database.get(id),
   put: (id, blob) => database.put(id, blob),
-  remove: (id) => database.remove(id),
   clear: () => database.clear(),
 };
 ```
 
-All four return promises, and `get` gives `undefined` for a file it doesn't have. When `put` fails, for example because the disk is full, the download still succeeds.
+All three return promises, and `get` gives `undefined` for a file it doesn't have. When `put` fails, for example because the disk is full, the download still succeeds.

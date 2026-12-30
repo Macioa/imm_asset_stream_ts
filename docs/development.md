@@ -18,5 +18,9 @@ The browser tests need `npx playwright install chromium`, or `BROWSER_CHANNEL=ch
 |---|---|
 | `schedule`, `transition`, `response`, `retry`, `edge`, `view` | Pure functions: who runs, what an answer means, the view |
 | `grant`, `download` | Network calls |
-| `create_asset_stream` | Joins them. Its one map of downloads is the only state |
+| `state` | The one shared state, and the only ways to change it |
+| `run` | One run of one download: progress, finish, retry, fail |
+| `queue` | Starts and pauses runs as `schedule` ranks them |
+| `controls` | What the app calls: `request`, `cancel`, `clear` and the others |
+| `create_asset_stream` | Joins them |
 | `stores` | Where finished files go |

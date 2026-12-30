@@ -5,7 +5,6 @@ const cacheStorageStore = ({ namespace }) => {
     return {
         get: async (id) => (await (await caches.open(name)).match(address(id)))?.blob(),
         put: async (id, blob) => (await caches.open(name)).put(address(id), new Response(blob)),
-        remove: async (id) => void (await (await caches.open(name)).delete(address(id))),
         clear: async () => void (await caches.delete(name)),
     };
 };
